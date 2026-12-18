@@ -13,24 +13,25 @@ import {
   WarrantyPlanId,
 } from '../types/game';
 
+const BASE = import.meta.env.BASE_URL;
+
 export const ASSETS = {
-  heroWorkshop: '/src/assets/images/hero_workshop_showroom_1797610705623.jpg',
-  auctionLot: '/src/assets/images/banner_auction_lot_1797610705883.jpg',
-  partsWarehouse: '/src/assets/images/banner_parts_warehouse_1797610707192.jpg',
-  advancedDyno: '/src/assets/images/banner_advanced_dyno_1797610707580.jpg',
+  heroWorkshop: `${BASE}src/assets/images/hero_workshop_showroom_1797610705623.jpg`,
+  auctionLot: `${BASE}src/assets/images/banner_auction_lot_1797610705883.jpg`,
+  partsWarehouse: `${BASE}src/assets/images/banner_parts_warehouse_1797610707192.jpg`,
+  advancedDyno: `${BASE}src/assets/images/banner_advanced_dyno_1797610707580.jpg`,
 } as const;
 
 export const CAR_IMAGES = {
-  clio: '/src/assets/images/car_renault_clio_1797618561292.jpg',
-  peugeot308: '/src/assets/images/car_peugeot_308_1797618560824.jpg',
-  golf: '/src/assets/images/car_vw_golf_1797618561350.jpg',
-  corolla: '/src/assets/images/car_toyota_corolla_1797618562135.jpg',
-  bmw3: '/src/assets/images/car_bmw_serie3_1797618564485.jpg',
-  mercedesA: '/src/assets/images/car_mercedes_classe_a_1797618564998.jpg',
+  clio: `${BASE}src/assets/images/car_renault_clio_1797618561292.jpg`,
+  peugeot308: `${BASE}src/assets/images/car_peugeot_308_1797618560824.jpg`,
+  golf: `${BASE}src/assets/images/car_vw_golf_1797618561350.jpg`,
+  corolla: `${BASE}src/assets/images/car_toyota_corolla_1797618562135.jpg`,
+  bmw3: `${BASE}src/assets/images/car_bmw_serie3_1797618564485.jpg`,
+  mercedesA: `${BASE}src/assets/images/car_mercedes_classe_a_1797618564998.jpg`,
 } as const;
 
 export function getCarImageUrl(car: { modelId?: string; brand?: string; imageUrl?: string }): string | null {
-  if (car.imageUrl) return car.imageUrl;
   const id = car.modelId || '';
   if (id.startsWith('clio')) return CAR_IMAGES.clio;
   if (id.startsWith('peugeot308')) return CAR_IMAGES.peugeot308;
@@ -38,6 +39,9 @@ export function getCarImageUrl(car: { modelId?: string; brand?: string; imageUrl
   if (id.startsWith('corolla')) return CAR_IMAGES.corolla;
   if (id.startsWith('bmw3')) return CAR_IMAGES.bmw3;
   if (id.startsWith('mercedesA')) return CAR_IMAGES.mercedesA;
+  if (car.imageUrl) {
+    return car.imageUrl.startsWith('/src/') ? `${BASE}${car.imageUrl.slice(1)}` : car.imageUrl;
+  }
   return null;
 }
 
