@@ -1,0 +1,6 @@
+{
+  "name": "AutoMestre — Oficina & Stand",
+  "description": "Simulador completo de gestão de oficina mecânica avançada e stand automóvel com stock de peças, lista de espera, horários e salários de equipa, compra e restauro de viaturas e garantias.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
