@@ -106,13 +106,41 @@ export function generatePlate(year: number): string {
   return `${rNum()}-${rLet()}${rLet()}-${rNum()}`;
 }
 
-export function generateCarSpec(maxTier: 1 | 2 | 3 = 3, onlyClassic = false, excludeClassic = false): CarSpec {
+function isExoticSupercarModel(model: (typeof CAR_MODELS)[number]): boolean {
+  return (
+    model.brand === 'Ferrari' ||
+    model.brand === 'Lamborghini' ||
+    model.brand === 'Porsche' ||
+    model.id === 'mercedesA45_amg'
+  );
+}
+
+export function generateCarSpec(
+  maxTier: 1 | 2 | 3 = 3,
+  onlyClassic = false,
+  excludeClassic = false,
+  onlyExotic = false
+): CarSpec {
   let eligible = CAR_MODELS.filter((m) => m.tier <= maxTier);
-  if (onlyClassic) eligible = CAR_MODELS.filter((m) => Boolean(m.isClassic));
-  else if (excludeClassic) eligible = eligible.filter((m) => !m.isClassic);
+  if (onlyClassic) {
+    eligible = CAR_MODELS.filter((m) => Boolean(m.isClassic));
+  } else if (onlyExotic) {
+    eligible = CAR_MODELS.filter((m) => isExoticSupercarModel(m));
+  } else if (excludeClassic) {
+    eligible = eligible.filter((m) => !m.isClassic);
+  }
   if (eligible.length === 0) eligible = CAR_MODELS;
 
-  const model = rand(eligible);
+  // Keep supercars exciting and balanced when drawing from general Tier 3 pools
+  let model = rand(eligible);
+  if (!onlyClassic && !onlyExotic && maxTier === 3) {
+    const regularPool = eligible.filter((m) => !isExoticSupercarModel(m));
+    const exoticPool = eligible.filter((m) => isExoticSupercarModel(m));
+    if (regularPool.length > 0 && exoticPool.length > 0) {
+      model = Math.random() < 0.34 ? rand(exoticPool) : rand(regularPool);
+    }
+  }
+
   const year = randInt(model.yearRange[0], model.yearRange[1]);
   const color = rand(model.colors);
 
@@ -121,6 +149,12 @@ export function generateCarSpec(maxTier: 1 | 2 | 3 = 3, onlyClassic = false, exc
   if (model.isClassic) {
     km = Math.round(randInt(58000, 145000) / 500) * 500;
     baseMarketValue = Math.round((model.baseValue * (0.92 + Math.random() * 0.2)) / 100) * 100;
+  } else if (model.baseValue >= 90000) {
+    // Low-mileage exotic supercars retain collector market value
+    const age = Math.max(1, 2026 - year);
+    km = Math.round((age * randInt(2400, 5800)) / 500) * 500;
+    const retention = Math.max(0.78, 1 - age * 0.018 - (km / 180000) * 0.12);
+    baseMarketValue = Math.round((model.baseValue * retention) / 500) * 500;
   } else {
     const age = Math.max(1, 2026 - year);
     km = Math.round((age * randInt(11000, 24000)) / 500) * 500;
@@ -570,10 +604,15 @@ export function generateCandidate(day: number, forcedRole?: EmployeeRole): Candi
   };
 }
 
-export function generateAuctionCar(day: number, forceClassic = false): AuctionCar {
-  const isClassicSpecial = forceClassic || (day >= 2 && Math.random() < 0.22);
-  const maxTier: 1 | 2 | 3 = day >= 4 ? 3 : day >= 2 ? 2 : 1;
-  const car = generateCarSpec(maxTier, isClassicSpecial, !isClassicSpecial);
+export function generateAuctionCar(
+  day: number,
+  forceClassic = false,
+  forceExotic = false,
+  forcedMaxTier?: 1 | 2 | 3
+): AuctionCar {
+  const isClassicSpecial = !forceExotic && (forceClassic || (day >= 2 && Math.random() < 0.16));
+  const maxTier: 1 | 2 | 3 = forcedMaxTier ?? (forceExotic ? 3 : day >= 4 ? 3 : day >= 2 ? 2 : 1);
+  const car = generateCarSpec(maxTier, isClassicSpecial, !isClassicSpecial, forceExotic);
 
   const basicAndMid: FaultId[] = [
     'revisao_completa',
@@ -597,7 +636,7 @@ export function generateAuctionCar(day: number, forceClassic = false): AuctionCa
   const pool2 = car.tier >= 2 || isClassicSpecial ? [...basicAndMid, ...advanced] : basicAndMid;
   const f2 = rand(pool2.filter((f) => f !== f1));
   const visibleFaultIds: FaultId[] =
-    isClassicSpecial || Math.random() < 0.6 ? [f1, f2] : [f1];
+    isClassicSpecial || forceExotic || Math.random() < 0.6 ? [f1, f2] : [f1];
 
   const hiddenFaultIds: FaultId[] = [];
   if (isClassicSpecial || Math.random() < 0.45) {
@@ -614,7 +653,9 @@ export function generateAuctionCar(day: number, forceClassic = false): AuctionCa
 
   const discountFactor = isClassicSpecial
     ? 0.48 + Math.random() * 0.1
-    : 0.54 + Math.random() * 0.14;
+    : forceExotic
+      ? 0.56 + Math.random() * 0.12
+      : 0.54 + Math.random() * 0.14;
   const rawPrice = restoredValue * discountFactor - fairPrice * 0.52;
   const purchasePrice = Math.max(1600, Math.round(rawPrice / 100) * 100);
 
@@ -632,12 +673,12 @@ export function generateAuctionCar(day: number, forceClassic = false): AuctionCa
 
 export function generateAuctionBatch(day: number): AuctionCar[] {
   return [
-    generateAuctionCar(day, true), // Guaranteed 1 Classic Collector restoration opportunity!
-    generateAuctionCar(day, false),
-    generateAuctionCar(day, false),
-    generateAuctionCar(day, false),
-    generateAuctionCar(day, false),
-    generateAuctionCar(day, false),
+    generateAuctionCar(day, true, false), // Guaranteed Classic Collector opportunity
+    generateAuctionCar(day, false, true), // Guaranteed Supercar / AMG exotic opportunity
+    generateAuctionCar(day, false, true), // Second Supercar / AMG exotic opportunity
+    generateAuctionCar(day, false, false, 1), // Affordable starter car
+    generateAuctionCar(day, false, false, 2), // Mid-tier car
+    generateAuctionCar(day, false, false, 3), // High-tier mixed car
   ];
 }
 
