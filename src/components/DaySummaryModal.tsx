@@ -63,6 +63,22 @@ export const DaySummaryModal: React.FC<DaySummaryModalProps> = ({
               -{formatEUR(summary.upkeepPaid)}
             </span>
           </div>
+          {summary.fleetIncomeReceived > 0 && (
+            <div className="flex justify-between">
+              <span>Avenças diárias de contratos de frota</span>
+              <span className="font-mono font-semibold text-emerald-700 tabular-nums">
+                +{formatEUR(summary.fleetIncomeReceived)}
+              </span>
+            </div>
+          )}
+          {summary.loanPaymentsPaid > 0 && (
+            <div className="flex justify-between">
+              <span>Prestações de empréstimos bancários</span>
+              <span className="font-mono font-semibold text-red-700 tabular-nums">
+                -{formatEUR(summary.loanPaymentsPaid)}
+              </span>
+            </div>
+          )}
           <div className="flex justify-between pt-2 border-t border-slate-100 text-sm">
             <span className="font-bold text-slate-900">Resultado Líquido do Dia</span>
             <span
@@ -155,7 +171,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             Oficina Encerrada no Dia {day}
           </h2>
           <p className="text-sm text-slate-600">
-            A dívida excedeu o limite de crédito de €3.500. Controla os custos fixos, os salários e o stock antes de expandir demasiado depressa.
+            A dívida excedeu o limite de crédito de €5.500. Controla os custos fixos, os empréstimos, os salários e o stock antes de expandir demasiado depressa.
           </p>
         </div>
 

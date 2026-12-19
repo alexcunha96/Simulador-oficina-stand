@@ -10,9 +10,20 @@ import {
   Sparkles,
   Wrench,
 } from 'lucide-react';
-import { ASSETS, FAULTS_CATALOG, WARRANTY_PLANS } from '../data/catalog';
-import { calculateFaultsCostAndFairPrice, formatEUR, formatTime } from '../engine/simulation';
-import { GameState, WarrantyPlanId } from '../types/game';
+import {
+  ASSETS,
+  EQUIPMENT_CATALOG,
+  FAULTS_CATALOG,
+  TUNING_UPGRADES_CATALOG,
+  WARRANTY_PLANS,
+} from '../data/catalog';
+import {
+  calculateFaultsCostAndFairPrice,
+  formatEUR,
+  formatTime,
+  isEmployeeOnShift,
+} from '../engine/simulation';
+import { GameState, NavTab, TuningUpgradeId, WarrantyPlanId } from '../types/game';
 import { CarPhoto } from './CarSilhouette';
 import { FallbackImage } from './FallbackImage';
 
@@ -22,7 +33,7 @@ interface StandViewProps {
   onBuyAuctionCar: (auctionId: string) => void;
   onRefreshAuction: () => void;
   onSendStandCarToRepair: (showroomCarId: string) => void;
-  onSendStandCarToStage1: (showroomCarId: string) => void;
+  onSendStandCarToTuning: (showroomCarId: string, upgradeId: TuningUpgradeId) => void;
   onUpdateStandCarListing: (
     showroomCarId: string,
     askingPrice: number,
@@ -32,9 +43,12 @@ interface StandViewProps {
   onAcceptOffer: (showroomCarId: string) => void;
   onRejectOffer: (showroomCarId: string) => void;
   onResolveWarrantyClaim: (claimId: string, action: 'OFICINA' | 'EXTERNO' | 'RECUSAR') => void;
+  onNavigate: (tab: NavTab) => void;
 }
 
 type StandSubTab = 'SHOWROOM' | 'LEILAO' | 'GARANTIAS';
+
+const TUNING_ORDER: TuningUpgradeId[] = ['JANTES', 'ESCAPE', 'KIT_AERO', 'STAGE1', 'STAGE2'];
 
 export const StandView: React.FC<StandViewProps> = ({
   state,
@@ -42,20 +56,28 @@ export const StandView: React.FC<StandViewProps> = ({
   onBuyAuctionCar,
   onRefreshAuction,
   onSendStandCarToRepair,
-  onSendStandCarToStage1,
+  onSendStandCarToTuning,
   onUpdateStandCarListing,
   onToggleStandCarListed,
   onAcceptOffer,
   onRejectOffer,
   onResolveWarrantyClaim,
+  onNavigate,
 }) => {
   const [subTab, setSubTab] = useState<StandSubTab>(
     state.warrantyClaims.length > 0 ? 'GARANTIAS' : 'SHOWROOM'
   );
 
   const hasObd = state.equipment.includes('diagnostico_obd');
-  const hasDyno = state.equipment.includes('dinamometro_ecu') && hasObd;
   const listedCount = state.showroomCars.filter((c) => c.status === 'NO_STAND').length;
+  const activeDirector = state.employees.find(
+    (e) => e.role === 'DIRETOR_STAND' && isEmployeeOnShift(e, state.day, state.minuteOfDay)
+  );
+  const activeSalesperson = state.employees.find(
+    (e) =>
+      (e.role === 'VENDEDOR' || e.role === 'DIRETOR_STAND') &&
+      isEmployeeOnShift(e, state.day, state.minuteOfDay)
+  );
 
   return (
     <div className="space-y-6">
@@ -109,6 +131,51 @@ export const StandView: React.FC<StandViewProps> = ({
       {/* SUBTAB 1: SHOWROOM & RESTORATION FLEET */}
       {subTab === 'SHOWROOM' && (
         <div className="space-y-5">
+          {/* Showroom Capacity & Automation Bar */}
+          <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="text-slate-600 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span>
+                Capacidade do Stand:{' '}
+                <strong className="font-mono text-slate-900">
+                  {listedCount}/{state.maxShowroomSlots}
+                </strong>{' '}
+                lugares (máx. 12)
+              </span>
+              <span aria-hidden="true">·</span>
+              {activeDirector ? (
+                <span className="text-emerald-700 font-semibold">
+                  Diretor de Stand ({activeDirector.name}) ativo
+                </span>
+              ) : activeSalesperson ? (
+                <span className="text-emerald-700 font-semibold">
+                  Comercial ({activeSalesperson.name}) em turno
+                </span>
+              ) : (
+                <span className="text-slate-500">
+                  Contrata um Vendedor ou Diretor de Stand para automatizar compras e vendas
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {state.maxShowroomSlots < 12 && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('ARMAZEM')}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-800 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+                >
+                  Expandir Stand (até 12)
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigate('EQUIPA')}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-800 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+              >
+                Automação Stand
+              </button>
+            </div>
+          </div>
+
           {state.showroomCars.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
               <Gavel className="w-7 h-7 text-slate-400 mx-auto" />
@@ -161,10 +228,22 @@ export const StandView: React.FC<StandViewProps> = ({
                             <span>{sc.car.km.toLocaleString('pt-PT')} km</span>
                             <span aria-hidden="true">·</span>
                             <span className="font-mono">{sc.car.plate}</span>
-                            {sc.stage1Tuned && (
+                            {sc.isClassicSpecial && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="font-semibold text-[#FB923C]">Stage 1 Dyno</span>
+                                <span className="font-semibold text-amber-300">
+                                  Clássico de Coleção
+                                </span>
+                              </>
+                            )}
+                            {sc.tuningUpgrades && sc.tuningUpgrades.length > 0 && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-semibold text-[#FB923C]">
+                                  {sc.tuningUpgrades
+                                    .map((u) => TUNING_UPGRADES_CATALOG[u].shortLabel)
+                                    .join(' + ')}
+                                </span>
                               </>
                             )}
                           </div>
@@ -270,26 +349,67 @@ export const StandView: React.FC<StandViewProps> = ({
                         )}
                       </div>
                     ) : (
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-3.5 py-2.5">
-                        <span className="text-emerald-800 font-semibold flex items-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4" />
-                          Mecânica 100% restaurada (Qualidade {sc.repairQuality || 80}/100)
-                        </span>
-                        {!sc.stage1Tuned && !isAlreadyInRepairQueue && sc.status !== 'NO_STAND' && (
-                          <button
-                            type="button"
-                            disabled={!hasDyno}
-                            onClick={() => onSendStandCarToStage1(sc.id)}
-                            title={
-                              hasDyno
-                                ? 'Reprogramação ECU Stage 1 em Dinamómetro (+18% valor de mercado)'
-                                : 'Requer Dinamómetro ECU e Diagnóstico OBD-II'
-                            }
-                            className="px-2.5 py-1.5 text-xs font-semibold rounded-md bg-slate-900 text-white hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Sparkles className="w-3 h-3" />
-                            Reprog. Stage 1 (+18%)
-                          </button>
+                      <div className="space-y-2.5 bg-emerald-50/70 border border-emerald-200/70 rounded-lg p-3.5 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-emerald-800 font-semibold flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                            Mecânica 100% restaurada (Qualidade {sc.repairQuality || 80}/100)
+                          </span>
+                          {isAlreadyInRepairQueue && (
+                            <span className="font-semibold text-[#EA580C]">
+                              Em curso na oficina (Tuning)
+                            </span>
+                          )}
+                        </div>
+
+                        {sc.status !== 'NO_STAND' && !isAlreadyInRepairQueue && (
+                          <div className="pt-2 border-t border-emerald-200/60 space-y-1.5">
+                            <div className="text-[11px] font-semibold text-slate-700 flex items-center gap-1">
+                              <Sparkles className="w-3 h-3 text-[#EA580C]" />
+                              <span>Tuning & Personalização (valoriza o carro no Stand)</span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {TUNING_ORDER.map((uid) => {
+                                const upg = TUNING_UPGRADES_CATALOG[uid];
+                                const installed = (sc.tuningUpgrades || []).includes(uid);
+                                const hasEq = upg.requiredEquipment.every((eq) =>
+                                  state.equipment.includes(eq)
+                                );
+                                const missingEqNames = upg.requiredEquipment
+                                  .filter((eq) => !state.equipment.includes(eq))
+                                  .map((eq) => EQUIPMENT_CATALOG[eq].name)
+                                  .join(', ');
+
+                                if (installed) {
+                                  return (
+                                    <span
+                                      key={uid}
+                                      className="px-2 py-1 text-[11px] font-semibold text-emerald-800"
+                                    >
+                                      ✓ {upg.shortLabel}
+                                    </span>
+                                  );
+                                }
+
+                                return (
+                                  <button
+                                    key={uid}
+                                    type="button"
+                                    disabled={!hasEq}
+                                    onClick={() => onSendStandCarToTuning(sc.id, uid)}
+                                    title={
+                                      hasEq
+                                        ? `${upg.label} (+${Math.round(upg.valueBonusPct * 100)}% valor de mercado)`
+                                        : `Requer: ${missingEqNames}`
+                                    }
+                                    className="px-2.5 py-1 text-[11px] font-semibold rounded-md bg-slate-900 text-white hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 transition-colors whitespace-nowrap cursor-pointer"
+                                  >
+                                    {upg.shortLabel} (+{Math.round(upg.valueBonusPct * 100)}%)
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
                         )}
                       </div>
                     )}
@@ -471,6 +591,12 @@ export const StandView: React.FC<StandViewProps> = ({
                           </h3>
                           <div className="text-xs text-slate-200">
                             {ac.car.year} · {ac.car.km.toLocaleString('pt-PT')} km · {ac.car.colorName}
+                            {ac.isClassicSpecial && (
+                              <span className="text-amber-300 font-semibold">
+                                {' '}
+                                · Clássico de Colecionador
+                              </span>
+                            )}
                           </div>
                         </div>
                         <div className="text-right shrink-0 ml-3">

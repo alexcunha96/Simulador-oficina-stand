@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   Package,
   Play,
+  Sparkles,
+  Truck,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -65,7 +67,58 @@ export const OficinaView: React.FC<OficinaViewProps> = ({
       : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Live World Event & Roadside Emergency Alert Strip */}
+      {(state.worldEvent || state.roadsideCalls.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {state.roadsideCalls.length > 0 && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Truck className="w-4 h-4 text-[#EA580C] shrink-0" />
+                <div className="text-xs min-w-0">
+                  <div className="font-bold text-amber-950 truncate">
+                    {state.roadsideCalls.length} Urgência(s) na Estrada a aguardar Reboque
+                  </div>
+                  <div className="text-amber-800 truncate">
+                    {state.roadsideCalls[0].car.brand} {state.roadsideCalls[0].car.model} ·{' '}
+                    {state.roadsideCalls[0].location}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('RECECAO')}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#EA580C] text-white hover:bg-[#D44D08] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Abrir Reboque
+              </button>
+            </div>
+          )}
+
+          {state.worldEvent && (
+            <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Sparkles className="w-4 h-4 text-[#EA580C] shrink-0" />
+                <div className="text-xs min-w-0">
+                  <div className="font-bold text-slate-900 truncate">
+                    Evento: {state.worldEvent.title} (
+                    {Math.max(1, state.worldEvent.endsDay - state.day + 1)}d)
+                  </div>
+                  <div className="text-slate-600 truncate">{state.worldEvent.description}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('FINANCAS')}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Ver Detalhes
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Main Interactive Floor + Contextual Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div className="xl:col-span-8 space-y-5">
@@ -147,7 +200,11 @@ export const OficinaView: React.FC<OficinaViewProps> = ({
                                 ? 'Reclamação Garantia'
                                 : order.source === 'STAND_RESTAURO'
                                   ? 'Restauro Stand'
-                                  : order.customerName}
+                                  : order.source === 'REBOQUE'
+                                    ? `Reboque · ${order.customerName}`
+                                    : order.source === 'FROTA'
+                                      ? `Frota · ${order.customerName}`
+                                      : order.customerName}
                             </span>
                             <span aria-hidden="true">·</span>
                             <span>
@@ -323,7 +380,9 @@ export const OficinaView: React.FC<OficinaViewProps> = ({
                             {Math.round(order.qualityScore || 75)}/100
                           </span>
                         </div>
-                        {order.source === 'CLIENTE' && (
+                        {(order.source === 'CLIENTE' ||
+                          order.source === 'REBOQUE' ||
+                          order.source === 'FROTA') && (
                           <div className="flex items-center justify-between text-xs">
                             <span className="text-slate-500">Valor a faturar</span>
                             <span className="font-mono font-semibold text-emerald-700 tabular-nums">

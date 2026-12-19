@@ -46,6 +46,7 @@ const CATEGORY_LABELS: Record<'TODAS' | PartCategory, string> = {
   TRAVOES_SUSPENSAO: 'Travões & Susp.',
   MOTOR_TRANSMISSAO: 'Motor & Caixa',
   ELETRONICA_AVANCADA: 'Eletrónica',
+  TUNING: 'Tuning & Sport',
 };
 
 export const WarehouseView: React.FC<WarehouseViewProps> = ({
@@ -61,6 +62,7 @@ export const WarehouseView: React.FC<WarehouseViewProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<SubTab>('STOCK');
   const [partFilter, setPartFilter] = useState<'TODAS' | PartCategory>('TODAS');
+  const promoMult = state.worldEvent?.id === 'promo_pecas' ? 0.78 : 1.0;
 
   const stockManagers = state.employees.filter((e) => e.role === 'GESTOR_STOCK');
   const activeStockManagers = stockManagers.filter((e) =>
@@ -88,9 +90,11 @@ export const WarehouseView: React.FC<WarehouseViewProps> = ({
     }
   }
 
-  const totalMissingStandard = missingForWaitingList.reduce(
-    (sum, item) => sum + PARTS_CATALOG[item.partId].unitCost * item.qty,
-    0
+  const totalMissingStandard = Math.round(
+    missingForWaitingList.reduce(
+      (sum, item) => sum + PARTS_CATALOG[item.partId].unitCost * item.qty,
+      0
+    ) * promoMult
   );
   const totalMissingExpress = Math.round(totalMissingStandard * 1.25);
 
@@ -365,6 +369,18 @@ export const WarehouseView: React.FC<WarehouseViewProps> = ({
             ))}
           </div>
 
+          {/* Active Supplier Promotion Notice */}
+          {promoMult < 1 && state.worldEvent && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong>{state.worldEvent.title}:</strong> {state.worldEvent.description}
+              </span>
+              <span className="font-mono font-bold text-emerald-800 whitespace-nowrap">
+                -22% aplicado nos preços abaixo
+              </span>
+            </div>
+          )}
+
           {/* Parts Table */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
@@ -382,7 +398,8 @@ export const WarehouseView: React.FC<WarehouseViewProps> = ({
                   {filteredParts.map((part) => {
                     const stock = state.partsStock[part.id] || 0;
                     const demanded = waitingDemand[part.id] || 0;
-                    const express1 = Math.round(part.unitCost * 1.25);
+                    const effectiveUnitCost = Math.round(part.unitCost * promoMult);
+                    const express1 = Math.round(effectiveUnitCost * 1.25);
 
                     return (
                       <tr key={part.id} className="hover:bg-slate-50/70 transition-colors">
@@ -396,7 +413,18 @@ export const WarehouseView: React.FC<WarehouseViewProps> = ({
                           )}
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono text-slate-800 tabular-nums whitespace-nowrap">
-                          {formatEUR(part.unitCost)}
+                          {promoMult < 1 ? (
+                            <div className="inline-flex flex-col items-end">
+                              <span className="text-emerald-700 font-semibold">
+                                {formatEUR(effectiveUnitCost)}
+                              </span>
+                              <span className="text-[10px] text-slate-400 line-through">
+                                {formatEUR(part.unitCost)}
+                              </span>
+                            </div>
+                          ) : (
+                            formatEUR(effectiveUnitCost)
+                          )}
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono text-emerald-700 font-medium tabular-nums whitespace-nowrap">
                           {formatEUR(part.retailPrice)}
@@ -421,7 +449,7 @@ export const WarehouseView: React.FC<WarehouseViewProps> = ({
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
-                              disabled={state.cash < part.unitCost}
+                              disabled={state.cash < effectiveUnitCost}
                               onClick={() => onOrderPart(part.id, 1, false)}
                               className="px-2.5 py-1.5 text-xs font-semibold rounded-md border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
                               title={`Entrega normal em ${part.deliveryHours}h`}
@@ -430,7 +458,7 @@ export const WarehouseView: React.FC<WarehouseViewProps> = ({
                             </button>
                             <button
                               type="button"
-                              disabled={state.cash < part.unitCost * 3}
+                              disabled={state.cash < effectiveUnitCost * 3}
                               onClick={() => onOrderPart(part.id, 3, false)}
                               className="px-2.5 py-1.5 text-xs font-semibold rounded-md border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
                             >
@@ -652,44 +680,59 @@ export const WarehouseView: React.FC<WarehouseViewProps> = ({
               <Package className="w-5 h-5 text-[#EA580C]" />
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Expansão da Ala do Stand ({state.maxShowroomSlots}/6 lugares)
+                  Expansão da Ala do Stand ({state.maxShowroomSlots}/12 lugares)
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Expõe mais carros restaurados ao mesmo tempo para acelerar as vendas do Stand.
+                  Amplia o Stand até 12 viaturas em exposição simultânea (inclui zona de desportivos e clássicos de coleção).
                 </p>
               </div>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               {[
                 {
                   slots: 2,
+                  prevSlots: 0,
                   title: 'Showroom Compacto (2 Viaturas)',
                   desc: 'Espaço inicial envidraçado junto à receção.',
                   cost: 0,
                 },
                 {
                   slots: 4,
+                  prevSlots: 2,
                   title: 'Showroom Profissional (4 Viaturas)',
                   desc: 'Duplica a exposição e atrai compradores de gama média/alta (+€70/dia).',
                   cost: FACILITY_UPGRADES.showroomUpgradeCosts[4],
                 },
                 {
                   slots: 6,
+                  prevSlots: 4,
                   title: 'Concessionário AutoMestre (6 Viaturas)',
-                  desc: 'Máxima capacidade de venda simultânea com iluminação dedicada (+€140/dia).',
+                  desc: 'Salão amplo com iluminação LED dedicada para seminovos e premium (+€140/dia).',
                   cost: FACILITY_UPGRADES.showroomUpgradeCosts[6],
+                },
+                {
+                  slots: 9,
+                  prevSlots: 6,
+                  title: 'Mega Stand AutoMestre (9 Viaturas)',
+                  desc: 'Nova galeria 3×3 com zona dedicada a tuning e clássicos restaurados (+€245/dia).',
+                  cost: FACILITY_UPGRADES.showroomUpgradeCosts[9],
+                },
+                {
+                  slots: 12,
+                  prevSlots: 9,
+                  title: 'Concessionário Flagship (12 Viaturas)',
+                  desc: 'Capacidade máxima 3×4 em exposição permanente com rotação contínua de vendas (+€350/dia).',
+                  cost: FACILITY_UPGRADES.showroomUpgradeCosts[12],
                 },
               ].map((tier) => {
                 const owned = state.maxShowroomSlots >= tier.slots;
-                const isNext =
-                  (tier.slots === 4 && state.maxShowroomSlots === 2) ||
-                  (tier.slots === 6 && state.maxShowroomSlots === 4);
+                const isNext = state.maxShowroomSlots === tier.prevSlots;
 
                 return (
                   <div
                     key={tier.slots}
-                    className="p-4 rounded-lg border border-slate-200 flex items-center justify-between gap-4"
+                    className="p-3.5 rounded-lg border border-slate-200 flex items-center justify-between gap-4"
                   >
                     <div>
                       <div className="text-sm font-bold text-slate-900">{tier.title}</div>

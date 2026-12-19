@@ -5,12 +5,20 @@ import {
   EquipmentId,
   FaultDefinition,
   FaultId,
+  FleetContractDefinition,
+  FleetContractId,
   LiftTier,
+  LoanOffer,
+  LoanOfferId,
+  MarketingCampaignDefinition,
+  MarketingCampaignId,
   PartDefinition,
   PartId,
   RestDayPattern,
   ShiftType,
+  TuningUpgradeId,
   WarrantyPlanId,
+  WorldEventId,
 } from '../types/game';
 
 const BASE = import.meta.env.BASE_URL;
@@ -29,6 +37,12 @@ export const CAR_IMAGES = {
   corolla: `${BASE}src/assets/images/car_toyota_corolla_1797618562135.jpg`,
   bmw3: `${BASE}src/assets/images/car_bmw_serie3_1797618564485.jpg`,
   mercedesA: `${BASE}src/assets/images/car_mercedes_classe_a_1797618564998.jpg`,
+  audiA4: `${BASE}src/assets/images/car_audi_a4_avant_1797636890772.jpg`,
+  porsche911: `${BASE}src/assets/images/car_porsche_911_1797636890156.jpg`,
+  mustang68: `${BASE}src/assets/images/car_mustang_1968_1797636891218.jpg`,
+  bmwX5: `${BASE}src/assets/images/car_bmw_x5_1797636892627.jpg`,
+  miniClassic: `${BASE}src/assets/images/car_mini_classic_1797636893414.jpg`,
+  alfaGiulia: `${BASE}src/assets/images/car_alfa_giulia_1797636894200.jpg`,
 } as const;
 
 export function getCarImageUrl(car: { modelId?: string; brand?: string; imageUrl?: string }): string | null {
@@ -39,6 +53,12 @@ export function getCarImageUrl(car: { modelId?: string; brand?: string; imageUrl
   if (id.startsWith('corolla')) return CAR_IMAGES.corolla;
   if (id.startsWith('bmw3')) return CAR_IMAGES.bmw3;
   if (id.startsWith('mercedesA')) return CAR_IMAGES.mercedesA;
+  if (id.startsWith('audiA4')) return CAR_IMAGES.audiA4;
+  if (id.startsWith('porsche911')) return CAR_IMAGES.porsche911;
+  if (id.startsWith('mustang68')) return CAR_IMAGES.mustang68;
+  if (id.startsWith('bmwX5')) return CAR_IMAGES.bmwX5;
+  if (id.startsWith('miniClassic')) return CAR_IMAGES.miniClassic;
+  if (id.startsWith('alfaGiulia')) return CAR_IMAGES.alfaGiulia;
   if (car.imageUrl) {
     return car.imageUrl.startsWith('/src/') ? `${BASE}${car.imageUrl.slice(1)}` : car.imageUrl;
   }
@@ -154,6 +174,33 @@ export const PARTS_CATALOG: Record<PartId, PartDefinition> = {
     deliveryHours: 5,
     description: 'Junta multicamada, pernos novos, vedantes e válvulas.',
   },
+  jantes_liga: {
+    id: 'jantes_liga',
+    name: 'Jogo 4 Jantes Liga Leve 19" Sport',
+    category: 'TUNING',
+    unitCost: 390,
+    retailPrice: 740,
+    deliveryHours: 3.5,
+    description: 'Jantes forjadas em liga leve com válvulas de competição.',
+  },
+  kit_escape_sport: {
+    id: 'kit_escape_sport',
+    name: 'Linha de Escape Inox & Downpipe',
+    category: 'TUNING',
+    unitCost: 460,
+    retailPrice: 880,
+    deliveryHours: 4,
+    description: 'Sistema de escape em aço inoxidável com válvulas ativas.',
+  },
+  kit_aero_suspensao: {
+    id: 'kit_aero_suspensao',
+    name: 'Kit Estético Aero & Molas Sport',
+    category: 'TUNING',
+    unitCost: 520,
+    retailPrice: 980,
+    deliveryHours: 4.5,
+    description: 'Difusor, saias laterais, spoiler e molas desportivas.',
+  },
 };
 
 export const PART_LIST: PartDefinition[] = Object.values(PARTS_CATALOG);
@@ -172,13 +219,13 @@ export const LIFT_CATALOG: Record<
     name: 'Elevador 2 Colunas 3.5T',
     upgradeCost: 2600,
     speedBonus: 1.18,
-    description: 'Desbloqueia embraiagens, suspensões, turbos e mecânica pesada (+18% rapidez).',
+    description: 'Desbloqueia embraiagens, suspensões, turbos e tuning (+18% rapidez).',
   },
   QUATRO_COLUNAS: {
     name: 'Elevador 4 Colunas Alinhamento 5T',
     upgradeCost: 4800,
     speedBonus: 1.32,
-    description: 'Suporta alinhamento 3D, viaturas pesadas e mecânica avançada (+32% rapidez).',
+    description: 'Suporta alinhamento 3D, SUVs pesados e mecânica avançada (+32% rapidez).',
   },
 };
 
@@ -208,7 +255,7 @@ export const EQUIPMENT_CATALOG: Record<EquipmentId, EquipmentDefinition> = {
     dailyUpkeep: 28,
     category: 'MECANICA',
     description: 'Desmontadora automática e calibradora laser de jantes.',
-    unlocksText: 'Desbloqueia serviço completo de substituição de pneus.',
+    unlocksText: 'Desbloqueia serviço completo de pneus e jantes 19".',
   },
   estacao_ac: {
     id: 'estacao_ac',
@@ -237,14 +284,32 @@ export const EQUIPMENT_CATALOG: Record<EquipmentId, EquipmentDefinition> = {
     description: 'Câmaras óticas para geometria milimétrica de direção e suspensão.',
     unlocksText: 'Desbloqueia Alinhamento 3D (requer Elevador 4 Colunas).',
   },
+  camiao_reboque: {
+    id: 'camiao_reboque',
+    name: 'Camião Reboque 24h & Assistência',
+    cost: 4900,
+    dailyUpkeep: 48,
+    category: 'AVANCADA',
+    description: 'Viatura pronta-socorro com plataforma hidráulica para resgates na estrada.',
+    unlocksText: 'Desbloqueia Urgências na Estrada (+taxa de reboque imediata + reparação VIP).',
+  },
+  bancada_tuning: {
+    id: 'bancada_tuning',
+    name: 'Estação de Tuning & Escape Inox',
+    cost: 4400,
+    dailyUpkeep: 42,
+    category: 'AVANCADA',
+    description: 'Equipamento de montagem de escapes, kits estéticos e preparação Stage 2.',
+    unlocksText: 'Desbloqueia Jantes, Escape, Kit Estético e Stage 2 (clientes e Stand).',
+  },
   dinamometro_ecu: {
     id: 'dinamometro_ecu',
     name: 'Dinamómetro & Consola Reprogramação ECU',
     cost: 6200,
     dailyUpkeep: 75,
     category: 'AVANCADA',
-    description: 'Banco de potência e mapas Stage 1 para mecânica avançada.',
-    unlocksText: 'Desbloqueia Reprogramação Stage 1 (+18% valor no Stand).',
+    description: 'Banco de potência 4x4 e mapas Stage 1 / Stage 2 para mecânica avançada.',
+    unlocksText: 'Desbloqueia Stage 1 (+18% Stand) e Stage 2 (+28% Stand c/ Estação Tuning).',
   },
   cabine_pintura: {
     id: 'cabine_pintura',
@@ -252,12 +317,65 @@ export const EQUIPMENT_CATALOG: Record<EquipmentId, EquipmentDefinition> = {
     cost: 5400,
     dailyUpkeep: 65,
     category: 'AVANCADA',
-    description: 'Estufa pressurizada para repintura e acabamentos de stand.',
+    description: 'Estufa pressurizada para repintura, clássicos e acabamentos de stand.',
     unlocksText: 'Desbloqueia reparações de chapa e pintura de alta margem.',
   },
 };
 
 export const EQUIPMENT_LIST: EquipmentDefinition[] = Object.values(EQUIPMENT_CATALOG);
+
+export const TUNING_UPGRADES_CATALOG: Record<
+  TuningUpgradeId,
+  {
+    id: TuningUpgradeId;
+    label: string;
+    shortLabel: string;
+    faultId: FaultId;
+    valueBonusPct: number; // e.g. 0.08 = +8%
+    requiredEquipment: EquipmentId[];
+  }
+> = {
+  JANTES: {
+    id: 'JANTES',
+    label: 'Jantes Liga Leve 19"',
+    shortLabel: 'Jantes 19"',
+    faultId: 'jantes_desportivas',
+    valueBonusPct: 0.08,
+    requiredEquipment: ['bancada_tuning', 'maquina_pneus'],
+  },
+  ESCAPE: {
+    id: 'ESCAPE',
+    label: 'Escape Desportivo Inox',
+    shortLabel: 'Escape Inox',
+    faultId: 'escape_desportivo',
+    valueBonusPct: 0.09,
+    requiredEquipment: ['bancada_tuning'],
+  },
+  KIT_AERO: {
+    id: 'KIT_AERO',
+    label: 'Kit Estético & Molas Sport',
+    shortLabel: 'Kit Aero',
+    faultId: 'kit_estetico_sport',
+    valueBonusPct: 0.1,
+    requiredEquipment: ['bancada_tuning'],
+  },
+  STAGE1: {
+    id: 'STAGE1',
+    label: 'Reprog. Stage 1 Dyno',
+    shortLabel: 'Stage 1',
+    faultId: 'reprogramacao_stage1',
+    valueBonusPct: 0.16,
+    requiredEquipment: ['dinamometro_ecu', 'diagnostico_obd'],
+  },
+  STAGE2: {
+    id: 'STAGE2',
+    label: 'Stage 2 + Downpipe Dyno',
+    shortLabel: 'Stage 2',
+    faultId: 'reprogramacao_stage2',
+    valueBonusPct: 0.26,
+    requiredEquipment: ['dinamometro_ecu', 'bancada_tuning', 'diagnostico_obd'],
+  },
+};
 
 export const FAULTS_CATALOG: Record<FaultId, FaultDefinition> = {
   revisao_completa: {
@@ -445,6 +563,7 @@ export const FAULTS_CATALOG: Record<FaultId, FaultDefinition> = {
     workHours: 3.0,
     laborRate: 145,
     description: 'Otimização eletrónica de binário e potência com teste em banco.',
+    tuningUpgradeId: 'STAGE1',
   },
   pintura_carrocaria: {
     id: 'pintura_carrocaria',
@@ -457,6 +576,58 @@ export const FAULTS_CATALOG: Record<FaultId, FaultDefinition> = {
     workHours: 4.5,
     laborRate: 118,
     description: 'Desempeno de painéis, primário e verniz cerâmico em cabine.',
+  },
+  jantes_desportivas: {
+    id: 'jantes_desportivas',
+    name: 'Tuning: Jantes Liga Leve 19" & Calibração',
+    complexity: 'INTERMEDIA',
+    requiredParts: [{ partId: 'jantes_liga', qty: 1 }],
+    requiredEquipment: ['bancada_tuning', 'maquina_pneus'],
+    requiredLift: 'BASICO',
+    preferredRole: 'MECANICO',
+    workHours: 2.0,
+    laborRate: 88,
+    description: 'Montagem de jantes desportivas 19" com calibragem laser.',
+    tuningUpgradeId: 'JANTES',
+  },
+  escape_desportivo: {
+    id: 'escape_desportivo',
+    name: 'Tuning: Linha de Escape Inox Desportiva',
+    complexity: 'AVANCADA',
+    requiredParts: [{ partId: 'kit_escape_sport', qty: 1 }],
+    requiredEquipment: ['bancada_tuning'],
+    requiredLift: 'DUAS_COLUNAS',
+    preferredRole: 'ESPECIALISTA_MOTOR',
+    workHours: 3.2,
+    laborRate: 110,
+    description: 'Instalação de linha de escape inox com válvulas controladas.',
+    tuningUpgradeId: 'ESCAPE',
+  },
+  kit_estetico_sport: {
+    id: 'kit_estetico_sport',
+    name: 'Tuning: Kit Aerodinâmico & Molas Rebaixadas',
+    complexity: 'AVANCADA',
+    requiredParts: [{ partId: 'kit_aero_suspensao', qty: 1 }],
+    requiredEquipment: ['bancada_tuning'],
+    requiredLift: 'DUAS_COLUNAS',
+    preferredRole: 'MECANICO',
+    workHours: 3.8,
+    laborRate: 115,
+    description: 'Montagem de pacote estético desportivo e suspensão rebaixada.',
+    tuningUpgradeId: 'KIT_AERO',
+  },
+  reprogramacao_stage2: {
+    id: 'reprogramacao_stage2',
+    name: 'Tuning: Stage 2 + Downpipe em Dinamómetro',
+    complexity: 'AVANCADA',
+    requiredParts: [{ partId: 'kit_escape_sport', qty: 1 }],
+    requiredEquipment: ['dinamometro_ecu', 'bancada_tuning', 'diagnostico_obd'],
+    requiredLift: 'DUAS_COLUNAS',
+    preferredRole: 'TECNICO_ECU',
+    workHours: 4.2,
+    laborRate: 175,
+    description: 'Preparação completa Stage 2 com downpipe e calibração fina em banco.',
+    tuningUpgradeId: 'STAGE2',
   },
 };
 
@@ -539,15 +710,27 @@ export const CAR_MODELS: CarModel[] = [
     colors: [{ name: 'Prata Metálico', hex: '#A3ACB9' }],
   },
   {
-    id: 'corolla_20',
-    brand: 'Toyota',
-    model: 'Corolla Touring 2.0 Hybrid GR',
+    id: 'audiA4_tdi',
+    brand: 'Audi',
+    model: 'A4 Avant 2.0 TDI S-Line',
     yearRange: [2020, 2024],
     bodyStyle: 'wagon',
-    baseValue: 26200,
+    baseValue: 31800,
     tier: 2,
-    imageUrl: CAR_IMAGES.corolla,
-    colors: [{ name: 'Prata Metálico', hex: '#A3ACB9' }],
+    imageUrl: CAR_IMAGES.audiA4,
+    colors: [{ name: 'Cinza Nardo', hex: '#8B95A1' }],
+  },
+  {
+    id: 'miniClassic_67',
+    brand: 'Mini',
+    model: 'Cooper S Mk1 Clássico',
+    yearRange: [1966, 1969],
+    bodyStyle: 'hatch',
+    baseValue: 29500,
+    tier: 2,
+    isClassic: true,
+    imageUrl: CAR_IMAGES.miniClassic,
+    colors: [{ name: 'Vermelho Tartan', hex: '#DC2626' }],
   },
   {
     id: 'bmw3_320d',
@@ -556,17 +739,6 @@ export const CAR_MODELS: CarModel[] = [
     yearRange: [2019, 2024],
     bodyStyle: 'sedan',
     baseValue: 33500,
-    tier: 3,
-    imageUrl: CAR_IMAGES.bmw3,
-    colors: [{ name: 'Azul Portimão', hex: '#1D4ED8' }],
-  },
-  {
-    id: 'bmw3_330e',
-    brand: 'BMW',
-    model: 'Série 3 330e M-Sport',
-    yearRange: [2020, 2024],
-    bodyStyle: 'sedan',
-    baseValue: 36800,
     tier: 3,
     imageUrl: CAR_IMAGES.bmw3,
     colors: [{ name: 'Azul Portimão', hex: '#1D4ED8' }],
@@ -583,15 +755,49 @@ export const CAR_MODELS: CarModel[] = [
     colors: [{ name: 'Vermelho Patagónia', hex: '#B91C1C' }],
   },
   {
-    id: 'mercedesA_250e',
-    brand: 'Mercedes-Benz',
-    model: 'Classe A 250e AMG Line',
+    id: 'bmwX5_30d',
+    brand: 'BMW',
+    model: 'X5 xDrive30d M-Sport',
     yearRange: [2020, 2024],
-    bodyStyle: 'hatch',
-    baseValue: 33800,
+    bodyStyle: 'suv',
+    baseValue: 54500,
     tier: 3,
-    imageUrl: CAR_IMAGES.mercedesA,
-    colors: [{ name: 'Vermelho Patagónia', hex: '#B91C1C' }],
+    imageUrl: CAR_IMAGES.bmwX5,
+    colors: [{ name: 'Preto Safira', hex: '#1F2937' }],
+  },
+  {
+    id: 'alfaGiulia_qv',
+    brand: 'Alfa Romeo',
+    model: 'Giulia Quadrifoglio 2.9 V6',
+    yearRange: [2021, 2025],
+    bodyStyle: 'sedan',
+    baseValue: 64000,
+    tier: 3,
+    imageUrl: CAR_IMAGES.alfaGiulia,
+    colors: [{ name: 'Verde Montreal', hex: '#0F766E' }],
+  },
+  {
+    id: 'porsche911_s',
+    brand: 'Porsche',
+    model: '911 Carrera S (992)',
+    yearRange: [2020, 2025],
+    bodyStyle: 'coupe',
+    baseValue: 96000,
+    tier: 3,
+    imageUrl: CAR_IMAGES.porsche911,
+    colors: [{ name: 'Amarelo Racing', hex: '#EAB308' }],
+  },
+  {
+    id: 'mustang68_fb',
+    brand: 'Ford',
+    model: 'Mustang Fastback V8 Clássico',
+    yearRange: [1967, 1969],
+    bodyStyle: 'coupe',
+    baseValue: 68500,
+    tier: 3,
+    isClassic: true,
+    imageUrl: CAR_IMAGES.mustang68,
+    colors: [{ name: 'Azul Highland', hex: '#1E3A5F' }],
   },
 ];
 
@@ -601,8 +807,8 @@ export const WARRANTY_PLANS: Record<
     id: WarrantyPlanId;
     label: string;
     durationDays: number;
-    buyerPriceBonus: number; // multiplier on max willingness to pay
-    demandMultiplier: number; // buyer visit speed
+    buyerPriceBonus: number;
+    demandMultiplier: number;
     description: string;
   }
 > = {
@@ -642,42 +848,65 @@ export const WARRANTY_PLANS: Record<
 
 export const ROLE_INFO: Record<
   EmployeeRole,
-  { label: string; shortLabel: string; description: string }
+  { label: string; shortLabel: string; description: string; department: 'OFICINA' | 'ARMAZEM' | 'STAND' | 'GESTAO' }
 > = {
   MECANICO: {
     label: 'Mecânico Geral',
     shortLabel: 'Mecânico',
-    description: 'Rápido em revisões, travões, pneus, suspensão e chapa.',
+    description: 'Rápido em revisões, travões, pneus, suspensão, jantes e chapa.',
+    department: 'OFICINA',
   },
   ELETROMECANICO: {
     label: 'Eletromecânico',
     shortLabel: 'Eletromec.',
     description: 'Especialista em baterias, alternadores, ar condicionado e cablagens.',
+    department: 'OFICINA',
   },
   ESPECIALISTA_MOTOR: {
     label: 'Especialista Motor & Turbo',
     shortLabel: 'Motor/Turbo',
-    description: 'Bónus de velocidade e qualidade em embraiagens, turbos e cabeças.',
+    description: 'Bónus de velocidade e qualidade em embraiagens, turbos, escapes e cabeças.',
+    department: 'OFICINA',
   },
   TECNICO_ECU: {
     label: 'Técnico Diagnóstico & ECU',
     shortLabel: 'ECU & Dyno',
-    description: 'Mestre em centralinas, sensores e reprogramação Stage 1.',
+    description: 'Mestre em centralinas, sensores e reprogramação Stage 1 & Stage 2.',
+    department: 'OFICINA',
   },
   VENDEDOR: {
     label: 'Consultor de Stand',
     shortLabel: 'Vendedor',
-    description: 'Acelera visitas no Stand e melhora as propostas dos compradores.',
+    description: 'Acelera visitas no Stand, melhora propostas e pode fechar vendas automaticamente.',
+    department: 'STAND',
   },
   GESTOR_STOCK: {
     label: 'Gestor de Armazém & Peças',
     shortLabel: 'Armazém',
-    description: 'Compra automaticamente peças em falta para a lista de espera e repõe o stock mínimo com desconto de fornecedor.',
+    description: 'Compra automaticamente peças em falta e repõe stock mínimo com desconto de fornecedor.',
+    department: 'ARMAZEM',
+  },
+  RECECIONISTA: {
+    label: 'Chefe de Receção & Reboque',
+    shortLabel: 'Receção',
+    description: 'Automatiza orçamentos de clientes, despacha o Camião Reboque e gere reclamações de garantia.',
+    department: 'GESTAO',
+  },
+  DIRETOR_STAND: {
+    label: 'Diretor Comercial & Leilão',
+    shortLabel: 'Dir. Stand',
+    description: 'Automatiza todo o Stand: compra oportunidades no leilão, envia para restauro/tuning, anuncia e fecha vendas.',
+    department: 'STAND',
   },
 };
 
 export function isMechanicRole(role: EmployeeRole): boolean {
-  return role !== 'VENDEDOR' && role !== 'GESTOR_STOCK';
+  return (
+    role === 'MECANICO' ||
+    role === 'ELETROMECANICO' ||
+    role === 'ESPECIALISTA_MOTOR' ||
+    role === 'TECNICO_ECU'
+  );
 }
 
 export const SHIFT_INFO: Record<
@@ -746,6 +975,185 @@ export const REST_PATTERN_INFO: Record<
   },
 };
 
+export const FLEET_CONTRACTS_CATALOG: Record<FleetContractId, FleetContractDefinition> = {
+  taxis_lisboa: {
+    id: 'taxis_lisboa',
+    companyName: 'Táxis Metropolitanos',
+    sector: 'Transporte Urbano',
+    dailyRetainer: 340,
+    completionBonus: 190,
+    dispatchIntervalDays: 2,
+    minBays: 2,
+    minReputation: 45,
+    requiredEquipment: [],
+    carMaxTier: 2,
+    description: 'Avença diária fixa + revisões e travões frequentes de viaturas de serviço.',
+  },
+  express_logistica: {
+    id: 'express_logistica',
+    companyName: 'Ibéria Express Entregas',
+    sector: 'Logística & Estafetas',
+    dailyRetainer: 560,
+    completionBonus: 260,
+    dispatchIntervalDays: 2,
+    minBays: 3,
+    minReputation: 55,
+    requiredEquipment: ['diagnostico_obd'],
+    carMaxTier: 2,
+    description: 'Contrato empresarial com forte receita diária e reparações mecânicas regulares.',
+  },
+  rentacar_atlantico: {
+    id: 'rentacar_atlantico',
+    companyName: 'Rent-a-Car Atlântico',
+    sector: 'Aluguer Automóvel',
+    dailyRetainer: 840,
+    completionBonus: 310,
+    dispatchIntervalDays: 1,
+    minBays: 4,
+    minReputation: 65,
+    requiredEquipment: ['maquina_pneus'],
+    carMaxTier: 3,
+    description: 'Alta rotação de frota turística: envia 1 viatura por dia com excelente avença fixa.',
+  },
+  frota_executiva: {
+    id: 'frota_executiva',
+    companyName: 'Executivo VIP Chauffeur',
+    sector: 'Mobilidade Premium',
+    dailyRetainer: 1250,
+    completionBonus: 480,
+    dispatchIntervalDays: 2,
+    minBays: 5,
+    minReputation: 76,
+    requiredEquipment: ['diagnostico_obd', 'alinhamento_3d'],
+    carMaxTier: 3,
+    description: 'Frota de luxo (BMW, Mercedes, Audi, Porsche) com o maior pagamento diário garantido.',
+  },
+};
+
+export const FLEET_CONTRACT_LIST: FleetContractDefinition[] = Object.values(FLEET_CONTRACTS_CATALOG);
+
+export const LOAN_OFFERS: Record<LoanOfferId, LoanOffer> = {
+  tesouraria: {
+    id: 'tesouraria',
+    name: 'Crédito Tesouraria Rápida',
+    principal: 6000,
+    interestRate: 0.12,
+    termDays: 12,
+    dailyPayment: 560,
+    description: 'Liquidez imediata para comprar peças, elevadores ou contratar equipa.',
+  },
+  expansao: {
+    id: 'expansao',
+    name: 'Crédito Expansão de Pavilhão',
+    principal: 18000,
+    interestRate: 0.15,
+    termDays: 18,
+    dailyPayment: 1150,
+    description: 'Financiamento ideal para abrir novas baías, reboque ou dinamómetro.',
+  },
+  concessionario: {
+    id: 'concessionario',
+    name: 'Crédito Concessionário Premium',
+    principal: 40000,
+    interestRate: 0.18,
+    termDays: 25,
+    dailyPayment: 1888,
+    description: 'Capital de escala para ampliar o Stand até 12 lugares e comprar desportivos/clássicos.',
+  },
+};
+
+export const LOAN_OFFER_LIST: LoanOffer[] = Object.values(LOAN_OFFERS);
+
+export const MARKETING_CAMPAIGNS: Record<MarketingCampaignId, MarketingCampaignDefinition> = {
+  redes_sociais: {
+    id: 'redes_sociais',
+    name: 'Campanha Redes Sociais & Anúncios',
+    cost: 650,
+    durationDays: 3,
+    quoteBoost: 1.35,
+    standDemandBoost: 1.3,
+    standPriceBoost: 1.02,
+    repBonusOnStart: 1,
+    description: 'Aumenta o fluxo de orçamentos (+35%) e visitas ao Stand (+30%) durante 3 dias.',
+  },
+  radio_local: {
+    id: 'radio_local',
+    name: 'Rádio Regional & Outdoors',
+    cost: 1450,
+    durationDays: 4,
+    quoteBoost: 1.55,
+    standDemandBoost: 1.48,
+    standPriceBoost: 1.04,
+    repBonusOnStart: 3,
+    description: 'Forte visibilidade local durante 4 dias com +3 Reputação imediata.',
+  },
+  feira_automovel: {
+    id: 'feira_automovel',
+    name: 'Portas Abertas & Stand VIP',
+    cost: 2800,
+    durationDays: 5,
+    quoteBoost: 1.65,
+    standDemandBoost: 1.85,
+    standPriceBoost: 1.07,
+    repBonusOnStart: 5,
+    description: 'Evento premium de 5 dias: +85% procura no Stand e propostas +7% mais altas.',
+  },
+};
+
+export const MARKETING_CAMPAIGN_LIST: MarketingCampaignDefinition[] = Object.values(MARKETING_CAMPAIGNS);
+
+export const WORLD_EVENTS_CATALOG: Record<
+  WorldEventId,
+  { id: WorldEventId; title: string; description: string; effectSummary: string; durationDays: number }
+> = {
+  tempestade: {
+    id: 'tempestade',
+    title: 'Tempestade de Inverno na Região',
+    description: 'Chuva intensa e piso escorregadio aumentaram drasticamente as avarias na estrada.',
+    effectSummary: '+60% pedidos Oficina · +80% Urgências de Reboque',
+    durationDays: 2,
+  },
+  promo_pecas: {
+    id: 'promo_pecas',
+    title: 'Semana Promocional AutoPeças Ibéria',
+    description: 'O fornecedor principal lançou saldos de armazém para oficinas parceiras.',
+    effectSummary: '-22% no custo de todas as peças (manuais e automáticas)',
+    durationDays: 2,
+  },
+  feira_stand: {
+    id: 'feira_stand',
+    title: 'Fim-de-Semana de Feira Automóvel',
+    description: 'Grande procura por seminovos, desportivos e clássicos restaurados.',
+    effectSummary: '+65% visitas de compradores no Stand · Propostas +7% maiores',
+    durationDays: 2,
+  },
+  onda_calor: {
+    id: 'onda_calor',
+    title: 'Onda de Calor Intensa',
+    description: 'Temperaturas acima dos 38°C provocam falhas de ar condicionado e sobreaquecimento.',
+    effectSummary: '+50% pedidos de Ar Condicionado, baterias e motor',
+    durationDays: 2,
+  },
+  revista_tuning: {
+    id: 'revista_tuning',
+    title: 'Reportagem na Revista Motores & Tuning',
+    description: 'A AutoMestre foi destacada como referência em preparação e restauro.',
+    effectSummary: '+55% clientes VIP e pedidos de Tuning · +2 Reputação',
+    durationDays: 2,
+  },
+};
+
+export const ROADSIDE_LOCATIONS = [
+  'Autoestrada A1 (Km 42)',
+  'IC19 Sentido Sintra',
+  'Circular Regional Externa',
+  'Estrada Nacional N10',
+  'Ponte Vasco da Gama (Acesso Sul)',
+  'Zona Industrial Norte',
+  'Avenida Marginal (Cascais)',
+  'Autoestrada A2 (Área de Serviço)',
+];
+
 export const WEEKDAYS_PT = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 
 export const CUSTOMER_NAMES = [
@@ -813,6 +1221,8 @@ export const FACILITY_UPGRADES = {
   showroomUpgradeCosts: {
     4: 4800,
     6: 9600,
+    9: 16500,
+    12: 26000,
   } as Record<number, number>,
   baseRentDaily: 140,
 };
@@ -821,4 +1231,8 @@ export function liftRank(tier: LiftTier): number {
   if (tier === 'BASICO') return 1;
   if (tier === 'DUAS_COLUNAS') return 2;
   return 3;
+}
+
+export function getTrainingCost(currentLevel: number): number {
+  return 750 + currentLevel * 650;
 }

@@ -1,8 +1,13 @@
 export type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'DAY_SUMMARY' | 'GAME_OVER';
 export type Difficulty = 'APRENDIZ' | 'EMPRESARIO' | 'DESAFIO';
-export type NavTab = 'OFICINA' | 'RECECAO' | 'ARMAZEM' | 'EQUIPA' | 'STAND';
+export type NavTab = 'OFICINA' | 'RECECAO' | 'ARMAZEM' | 'EQUIPA' | 'STAND' | 'FINANCAS';
 
-export type PartCategory = 'REVISAO' | 'TRAVOES_SUSPENSAO' | 'MOTOR_TRANSMISSAO' | 'ELETRONICA_AVANCADA';
+export type PartCategory =
+  | 'REVISAO'
+  | 'TRAVOES_SUSPENSAO'
+  | 'MOTOR_TRANSMISSAO'
+  | 'ELETRONICA_AVANCADA'
+  | 'TUNING';
 
 export type PartId =
   | 'oleo_filtros'
@@ -16,7 +21,10 @@ export type PartId =
   | 'turbo_intercooler'
   | 'centralina_ecu'
   | 'injetores_hp'
-  | 'kit_junta_cabeca';
+  | 'kit_junta_cabeca'
+  | 'jantes_liga'
+  | 'kit_escape_sport'
+  | 'kit_aero_suspensao';
 
 export interface PartDefinition {
   id: PartId;
@@ -47,7 +55,9 @@ export type EquipmentId =
   | 'grua_motor'
   | 'alinhamento_3d'
   | 'dinamometro_ecu'
-  | 'cabine_pintura';
+  | 'cabine_pintura'
+  | 'camiao_reboque'
+  | 'bancada_tuning';
 
 export interface EquipmentDefinition {
   id: EquipmentId;
@@ -86,7 +96,13 @@ export type FaultId =
   | 'injetores_entupidos'
   | 'junta_cabeca'
   | 'reprogramacao_stage1'
-  | 'pintura_carrocaria';
+  | 'pintura_carrocaria'
+  | 'jantes_desportivas'
+  | 'escape_desportivo'
+  | 'kit_estetico_sport'
+  | 'reprogramacao_stage2';
+
+export type TuningUpgradeId = 'JANTES' | 'ESCAPE' | 'KIT_AERO' | 'STAGE1' | 'STAGE2';
 
 export interface FaultDefinition {
   id: FaultId;
@@ -99,6 +115,7 @@ export interface FaultDefinition {
   workHours: number;
   laborRate: number;
   description: string;
+  tuningUpgradeId?: TuningUpgradeId;
 }
 
 export type BodyStyle = 'hatch' | 'sedan' | 'wagon' | 'coupe' | 'suv';
@@ -111,6 +128,7 @@ export interface CarModel {
   bodyStyle: BodyStyle;
   baseValue: number;
   tier: 1 | 2 | 3;
+  isClassic?: boolean;
   imageUrl: string;
   colors: { name: string; hex: string }[];
 }
@@ -126,11 +144,12 @@ export interface CarSpec {
   colorHex: string;
   bodyStyle: BodyStyle;
   tier: 1 | 2 | 3;
+  isClassic?: boolean;
   baseMarketValue: number;
   imageUrl?: string;
 }
 
-export type OrderSource = 'CLIENTE' | 'STAND_RESTAURO' | 'GARANTIA';
+export type OrderSource = 'CLIENTE' | 'STAND_RESTAURO' | 'GARANTIA' | 'REBOQUE' | 'FROTA';
 export type OrderStatus = 'ESPERA' | 'EM_REPARACAO' | 'CONCLUIDO';
 
 export interface RepairOrder {
@@ -151,6 +170,7 @@ export interface RepairOrder {
   waitReason?: string;
   standCarId?: string;
   warrantyId?: string;
+  fleetContractId?: string;
 }
 
 export interface QuoteRequest {
@@ -165,7 +185,21 @@ export interface QuoteRequest {
   expiresAtMinute: number;
   arrivedDay: number;
   arrivedMinute: number;
+  isVip?: boolean;
   feedback?: { accepted: boolean; message: string };
+}
+
+export interface RoadsideCall {
+  id: string;
+  customerName: string;
+  location: string;
+  distanceKm: number;
+  car: CarSpec;
+  faultIds: FaultId[];
+  towFee: number;
+  repairReward: number;
+  arrivedMinute: number;
+  expiresAtMinute: number;
 }
 
 export type EmployeeRole =
@@ -174,7 +208,9 @@ export type EmployeeRole =
   | 'ESPECIALISTA_MOTOR'
   | 'TECNICO_ECU'
   | 'VENDEDOR'
-  | 'GESTOR_STOCK';
+  | 'GESTOR_STOCK'
+  | 'RECECIONISTA'
+  | 'DIRETOR_STAND';
 
 export interface AutoRestockSettings {
   enabled: boolean;
@@ -182,6 +218,22 @@ export interface AutoRestockSettings {
   express: boolean;
   minStockTarget: number;
   minCashReserve: number;
+}
+
+export interface AutomationSettings {
+  autoQuotes: boolean;
+  quoteMargin: number; // 0.95 | 1.0 | 1.08 | 1.15
+  autoTowDispatch: boolean;
+  autoWarrantyHonor: boolean;
+  autoAssignMechanics: boolean;
+  autoStandRestore: boolean;
+  autoStandTuning: boolean;
+  autoStandList: boolean;
+  defaultWarrantyPlan: WarrantyPlanId;
+  autoStandSell: boolean;
+  minOfferPercent: number; // 90 | 95 | 98 | 100
+  autoAuctionBuy: boolean;
+  auctionMinCashReserve: number;
 }
 
 export type ShiftType = 'MANHA' | 'TARDE' | 'INTEIRO' | 'ALARGADO';
@@ -223,6 +275,7 @@ export interface AuctionCar {
   inspectedWithObd: boolean;
   purchasePrice: number;
   estimatedRestoredValue: number;
+  isClassicSpecial?: boolean;
 }
 
 export type WarrantyPlanId = 'SEM' | 'MESES_6' | 'MESES_12' | 'MESES_24';
@@ -244,6 +297,8 @@ export interface ShowroomCar {
   fixedFaultIds: FaultId[];
   repairQuality: number; // 0 to 100
   stage1Tuned: boolean;
+  tuningUpgrades: TuningUpgradeId[];
+  isClassicSpecial?: boolean;
   status: 'NA_OFICINA' | 'PRONTO_A_ANUNCIAR' | 'NO_STAND';
   askingPrice: number;
   marketValue: number;
@@ -277,6 +332,104 @@ export interface WarrantyClaim {
   reason: string;
 }
 
+export type FleetContractId =
+  | 'taxis_lisboa'
+  | 'express_logistica'
+  | 'rentacar_atlantico'
+  | 'frota_executiva';
+
+export interface FleetContractDefinition {
+  id: FleetContractId;
+  companyName: string;
+  sector: string;
+  dailyRetainer: number;
+  completionBonus: number;
+  dispatchIntervalDays: number;
+  minBays: number;
+  minReputation: number;
+  requiredEquipment: EquipmentId[];
+  carMaxTier: 1 | 2 | 3;
+  description: string;
+}
+
+export interface ActiveFleetContract {
+  id: FleetContractId;
+  signedDay: number;
+  lastDispatchedDay: number;
+  completedVehicles: number;
+}
+
+export type LoanOfferId = 'tesouraria' | 'expansao' | 'concessionario';
+
+export interface LoanOffer {
+  id: LoanOfferId;
+  name: string;
+  principal: number;
+  interestRate: number; // e.g. 0.12 = 12%
+  termDays: number;
+  dailyPayment: number;
+  description: string;
+}
+
+export interface ActiveLoan {
+  id: string;
+  offerId: LoanOfferId;
+  name: string;
+  principal: number;
+  totalRepayable: number;
+  remainingBalance: number;
+  dailyPayment: number;
+  daysRemaining: number;
+  takenDay: number;
+}
+
+export type MarketingCampaignId = 'redes_sociais' | 'radio_local' | 'feira_automovel';
+
+export interface MarketingCampaignDefinition {
+  id: MarketingCampaignId;
+  name: string;
+  cost: number;
+  durationDays: number;
+  quoteBoost: number; // multiplier e.g. 1.35
+  standDemandBoost: number; // multiplier e.g. 1.25
+  standPriceBoost: number; // e.g. 1.05
+  repBonusOnStart: number;
+  description: string;
+}
+
+export interface ActiveMarketingCampaign {
+  id: MarketingCampaignId;
+  name: string;
+  startedDay: number;
+  endsDay: number;
+}
+
+export type WorldEventId =
+  | 'tempestade'
+  | 'promo_pecas'
+  | 'feira_stand'
+  | 'onda_calor'
+  | 'revista_tuning';
+
+export interface WorldEvent {
+  id: WorldEventId;
+  title: string;
+  description: string;
+  effectSummary: string;
+  startedDay: number;
+  endsDay: number;
+}
+
+export interface DailyHistoryPoint {
+  day: number;
+  revenue: number;
+  expenses: number;
+  net: number;
+  endingCash: number;
+  repairs: number;
+  carsSold: number;
+}
+
 export interface FinancialEntry {
   id: string;
   day: number;
@@ -293,6 +446,8 @@ export interface DailySummary {
   expenses: number;
   wagesPaid: number;
   upkeepPaid: number;
+  loanPaymentsPaid: number;
+  fleetIncomeReceived: number;
   repairsCompleted: number;
   carsSold: number;
   quotesAccepted: number;
@@ -321,6 +476,7 @@ export interface GameState {
   autoAssignBays: boolean;
   autoAdvanceDays: boolean;
   autoRestock: AutoRestockSettings;
+  automation: AutomationSettings;
 
   bays: Bay[];
   maxShowroomSlots: number;
@@ -329,6 +485,7 @@ export interface GameState {
   partOrders: PartOrder[];
 
   quotes: QuoteRequest[];
+  roadsideCalls: RoadsideCall[];
   orders: RepairOrder[];
   employees: Employee[];
   candidates: Candidate[];
@@ -337,6 +494,12 @@ export interface GameState {
   showroomCars: ShowroomCar[];
   warranties: ActiveWarranty[];
   warrantyClaims: WarrantyClaim[];
+
+  fleetContracts: ActiveFleetContract[];
+  activeLoans: ActiveLoan[];
+  marketingCampaign: ActiveMarketingCampaign | null;
+  worldEvent: WorldEvent | null;
+  dailyHistory: DailyHistoryPoint[];
 
   ledger: FinancialEntry[];
   todayStats: {
@@ -355,4 +518,5 @@ export interface GameState {
   totalRepairsCompleted: number;
   totalCarsSold: number;
   totalProfit: number;
+  totalTowsCompleted: number;
 }

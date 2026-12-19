@@ -4,6 +4,7 @@ import {
   ClipboardList,
   FastForward,
   Home,
+  Landmark,
   Menu,
   Package,
   Pause,
@@ -17,13 +18,17 @@ import {
 import {
   EQUIPMENT_CATALOG,
   FACILITY_UPGRADES,
-  FAULTS_CATALOG,
+  FLEET_CONTRACTS_CATALOG,
   LIFT_CATALOG,
+  LOAN_OFFERS,
+  MARKETING_CAMPAIGNS,
   PARTS_CATALOG,
   WARRANTY_PLANS,
+  getTrainingCost,
   isMechanicRole,
 } from './data/catalog';
 import {
+  DEFAULT_AUTOMATION,
   DEFAULT_AUTO_RESTOCK,
   advanceSimulationTick,
   calculateDailyUpkeep,
@@ -32,14 +37,17 @@ import {
   checkOrderReadiness,
   clearSavedGame,
   createInitialGameState,
+  dispatchRoadsideCallInPlace,
   formatEUR,
   formatTime,
-  generateAuctionCar,
-  generateCandidate,
+  generateAuctionBatch,
+  generateCandidatePool,
+  getPartEventPriceMultiplier,
   getWeekdayName,
   loadGameFromStorage,
   makeId,
   pushNotification,
+  queueStandTuningInPlace,
   recordFinance,
   saveGameToStorage,
   startNextDay,
@@ -48,21 +56,27 @@ import {
 import {
   ActiveWarranty,
   AutoRestockSettings,
+  AutomationSettings,
   Difficulty,
   Employee,
   EquipmentId,
+  FleetContractId,
   GameState,
   LiftTier,
+  LoanOfferId,
+  MarketingCampaignId,
   NavTab,
   PartId,
   RepairOrder,
   RestDayPattern,
   ShiftType,
   ShowroomCar,
+  TuningUpgradeId,
   WarrantyPlanId,
 } from './types/game';
 import { soundFx } from './utils/sound';
 import { DaySummaryModal, GameOverModal } from './components/DaySummaryModal';
+import { FinancasView } from './components/FinancasView';
 import { OficinaView } from './components/OficinaView';
 import { ReceptionView } from './components/ReceptionView';
 import { StandView } from './components/StandView';
@@ -100,7 +114,7 @@ export default function App() {
         const { state: next, events } = advanceSimulationTick(prev, 10);
         const sfx = soundEnabledRef.current;
         if (events.completedRepair) soundFx.complete(sfx);
-        else if (events.warrantyClaim) soundFx.alert(sfx);
+        else if (events.warrantyClaim || events.newRoadsideCall) soundFx.alert(sfx);
         else if (events.newBuyerOffer) soundFx.cash(sfx);
         else if (events.partsDelivered) soundFx.accept(sfx);
         return next;
@@ -243,6 +257,16 @@ export default function App() {
     }));
   }, []);
 
+  const handleDispatchTow = useCallback((callId: string) => {
+    setState((prev) => {
+      const next: GameState = structuredClone(prev);
+      const ok = dispatchRoadsideCallInPlace(next, callId);
+      if (!ok) return prev;
+      soundFx.cash(next.soundEnabled);
+      return next;
+    });
+  }, []);
+
   // --- WORKSHOP & BAYS ---
   const handleStartOrder = useCallback((orderId: string, preferredBayId?: string) => {
     setState((prev) => {
@@ -289,7 +313,9 @@ export default function App() {
   const handleOrderPart = useCallback((partId: PartId, qty: number, express: boolean) => {
     setState((prev) => {
       const def = PARTS_CATALOG[partId];
-      const cost = express ? Math.round(def.unitCost * qty * 1.25) : def.unitCost * qty;
+      const promoMult = getPartEventPriceMultiplier(prev);
+      const unitEff = Math.round(def.unitCost * promoMult);
+      const cost = express ? Math.round(unitEff * qty * 1.25) : unitEff * qty;
       if (prev.cash < cost) return prev;
 
       const next: GameState = structuredClone(prev);
@@ -342,14 +368,11 @@ export default function App() {
   const handleQuickBuyMissingParts = useCallback(
     (list: { partId: PartId; qty: number }[], express: boolean) => {
       setState((prev) => {
-        const totalCost = list.reduce(
-          (sum, item) =>
-            sum +
-            (express
-              ? Math.round(PARTS_CATALOG[item.partId].unitCost * item.qty * 1.25)
-              : PARTS_CATALOG[item.partId].unitCost * item.qty),
-          0
-        );
+        const promoMult = getPartEventPriceMultiplier(prev);
+        const totalCost = list.reduce((sum, item) => {
+          const unitEff = Math.round(PARTS_CATALOG[item.partId].unitCost * promoMult);
+          return sum + (express ? Math.round(unitEff * item.qty * 1.25) : unitEff * item.qty);
+        }, 0);
         if (prev.cash < totalCost || list.length === 0) return prev;
 
         const next: GameState = structuredClone(prev);
@@ -366,6 +389,7 @@ export default function App() {
             next.partsStock[item.partId] = (next.partsStock[item.partId] || 0) + item.qty;
           } else {
             const def = PARTS_CATALOG[item.partId];
+            const unitEff = Math.round(def.unitCost * promoMult);
             let arrivalMinute = next.minuteOfDay + Math.round(def.deliveryHours * 60);
             let arrivalDay = next.day;
             if (arrivalMinute >= 1200) {
@@ -376,7 +400,7 @@ export default function App() {
               id: makeId('po'),
               partId: item.partId,
               quantity: item.qty,
-              totalCost: def.unitCost * item.qty,
+              totalCost: unitEff * item.qty,
               arrivalDay,
               arrivalMinute,
             });
@@ -614,13 +638,63 @@ export default function App() {
       if (prev.cash < 250) return prev;
       const next: GameState = structuredClone(prev);
       recordFinance(next, 'DESPESA', 'Recrutamento', 'Anúncio de novos candidatos', 250);
-      const hasStockMgr = next.employees.some((e) => e.role === 'GESTOR_STOCK');
-      next.candidates = [
-        hasStockMgr ? generateCandidate(next.day) : generateCandidate(next.day, 'GESTOR_STOCK'),
-        generateCandidate(next.day),
-        generateCandidate(next.day),
-        generateCandidate(next.day),
-      ];
+      next.candidates = generateCandidatePool(next.day, next.employees);
+      return next;
+    });
+  }, []);
+
+  const handleTrainEmployee = useCallback((empId: string, stat: 'skill' | 'quality') => {
+    setState((prev) => {
+      const emp = prev.employees.find((e) => e.id === empId);
+      if (!emp) return prev;
+      const currentVal = stat === 'skill' ? emp.skill : emp.quality;
+      if (currentVal >= 5) return prev;
+      const cost = getTrainingCost(currentVal);
+      if (prev.cash < cost) return prev;
+
+      const next: GameState = structuredClone(prev);
+      const target = next.employees.find((e) => e.id === empId)!;
+      recordFinance(
+        next,
+        'DESPESA',
+        'Formação',
+        `Curso de ${stat === 'skill' ? 'Rapidez/Competência' : 'Qualidade'} — ${target.name}`,
+        cost
+      );
+      if (stat === 'skill') target.skill = Math.min(5, target.skill + 1);
+      else target.quality = Math.min(5, target.quality + 1);
+      target.morale = Math.min(100, target.morale + 6);
+      next.notifications = pushNotification(
+        next.notifications,
+        next.day,
+        next.minuteOfDay,
+        'success',
+        `${target.name} concluiu formação e subiu ${stat === 'skill' ? 'Competência' : 'Qualidade'} para nível ${stat === 'skill' ? target.skill : target.quality}/5.`
+      );
+      soundFx.complete(next.soundEnabled);
+      return next;
+    });
+  }, []);
+
+  const handleBoostEmployeeMorale = useCallback((empId: string) => {
+    setState((prev) => {
+      if (prev.cash < 180) return prev;
+      const emp = prev.employees.find((e) => e.id === empId);
+      if (!emp) return prev;
+
+      const next: GameState = structuredClone(prev);
+      const target = next.employees.find((e) => e.id === empId)!;
+      recordFinance(next, 'DESPESA', 'Equipa', `Prémio & Descanso — ${target.name}`, 180);
+      target.morale = Math.min(100, target.morale + 25);
+      target.fatigue = Math.max(0, target.fatigue - 45);
+      next.notifications = pushNotification(
+        next.notifications,
+        next.day,
+        next.minuteOfDay,
+        'success',
+        `${target.name} recebeu prémio de produtividade (Moral ${Math.round(target.morale)}%, Fadiga ${Math.round(target.fatigue)}%).`
+      );
+      soundFx.accept(next.soundEnabled);
       return next;
     });
   }, []);
@@ -633,6 +707,186 @@ export default function App() {
         ...patch,
       },
     }));
+  }, []);
+
+  const handleUpdateAutomation = useCallback((patch: Partial<AutomationSettings>) => {
+    setState((prev) => ({
+      ...prev,
+      automation: {
+        ...(prev.automation || DEFAULT_AUTOMATION),
+        ...patch,
+      },
+    }));
+  }, []);
+
+  const handleEnableFullAutopilot = useCallback(() => {
+    setState((prev) => {
+      const next: GameState = structuredClone(prev);
+      next.autoAssignBays = true;
+      next.autoAdvanceDays = true;
+      next.autoRestock = {
+        ...(next.autoRestock || DEFAULT_AUTO_RESTOCK),
+        enabled: true,
+        mode: 'STOCK_MINIMO',
+      };
+      next.automation = {
+        ...(next.automation || DEFAULT_AUTOMATION),
+        autoQuotes: true,
+        autoTowDispatch: true,
+        autoWarrantyHonor: true,
+        autoAssignMechanics: true,
+        autoStandRestore: true,
+        autoStandTuning: true,
+        autoStandList: true,
+        autoStandSell: true,
+        autoAuctionBuy: true,
+      };
+      next.notifications = pushNotification(
+        next.notifications,
+        next.day,
+        next.minuteOfDay,
+        'success',
+        'Piloto Automático Total ativado! Toda a equipa em turno passa a gerir a oficina e o stand.'
+      );
+      soundFx.complete(next.soundEnabled);
+      return next;
+    });
+  }, []);
+
+  // --- FINANCES, FLEETS, BANK LOANS & MARKETING ---
+  const handleSignFleetContract = useCallback((contractId: FleetContractId) => {
+    setState((prev) => {
+      const def = FLEET_CONTRACTS_CATALOG[contractId];
+      if (!def) return prev;
+      if (prev.fleetContracts.some((f) => f.id === contractId)) return prev;
+      if (prev.reputation < def.minReputation) return prev;
+      if (prev.bays.filter((b) => b.unlocked).length < def.minBays) return prev;
+      if (!def.requiredEquipment.every((eq) => prev.equipment.includes(eq))) return prev;
+
+      const next: GameState = structuredClone(prev);
+      next.fleetContracts.push({
+        id: contractId,
+        signedDay: next.day,
+        lastDispatchedDay: next.day - def.dispatchIntervalDays,
+        completedVehicles: 0,
+      });
+      next.reputation = Math.min(100, next.reputation + 2);
+      next.notifications = pushNotification(
+        next.notifications,
+        next.day,
+        next.minuteOfDay,
+        'success',
+        `Contrato de Frota assinado com ${def.companyName}! Avença de ${formatEUR(def.dailyRetainer)}/dia.`
+      );
+      soundFx.complete(next.soundEnabled);
+      return next;
+    });
+  }, []);
+
+  const handleCancelFleetContract = useCallback((contractId: FleetContractId) => {
+    setState((prev) => {
+      const def = FLEET_CONTRACTS_CATALOG[contractId];
+      if (!prev.fleetContracts.some((f) => f.id === contractId)) return prev;
+      const next: GameState = structuredClone(prev);
+      next.fleetContracts = next.fleetContracts.filter((f) => f.id !== contractId);
+      next.notifications = pushNotification(
+        next.notifications,
+        next.day,
+        next.minuteOfDay,
+        'info',
+        `Contrato de frota com ${def?.companyName || contractId} rescindido.`
+      );
+      return next;
+    });
+  }, []);
+
+  const handleTakeLoan = useCallback((offerId: LoanOfferId) => {
+    setState((prev) => {
+      const offer = LOAN_OFFERS[offerId];
+      if (!offer || prev.activeLoans.length >= 2) return prev;
+      const next: GameState = structuredClone(prev);
+      const totalRepayable = Math.round(offer.principal * (1 + offer.interestRate));
+      const dailyPayment = offer.dailyPayment;
+      next.activeLoans.push({
+        id: makeId('loan'),
+        offerId,
+        name: offer.name,
+        principal: offer.principal,
+        totalRepayable,
+        remainingBalance: totalRepayable,
+        dailyPayment,
+        daysRemaining: offer.termDays,
+        takenDay: next.day,
+      });
+      recordFinance(
+        next,
+        'RECEITA',
+        'Banco',
+        `Crédito Bancário: ${offer.name}`,
+        offer.principal
+      );
+      next.notifications = pushNotification(
+        next.notifications,
+        next.day,
+        next.minuteOfDay,
+        'success',
+        `Crédito de ${formatEUR(offer.principal)} creditado em conta (${formatEUR(dailyPayment)}/dia).`
+      );
+      soundFx.cash(next.soundEnabled);
+      return next;
+    });
+  }, []);
+
+  const handlePayOffLoan = useCallback((loanId: string) => {
+    setState((prev) => {
+      const loan = prev.activeLoans.find((l) => l.id === loanId);
+      if (!loan || prev.cash < loan.remainingBalance) return prev;
+      const next: GameState = structuredClone(prev);
+      const target = next.activeLoans.find((l) => l.id === loanId)!;
+      recordFinance(
+        next,
+        'DESPESA',
+        'Banco',
+        `Liquidação antecipada: ${target.name}`,
+        target.remainingBalance
+      );
+      next.activeLoans = next.activeLoans.filter((l) => l.id !== loanId);
+      next.notifications = pushNotification(
+        next.notifications,
+        next.day,
+        next.minuteOfDay,
+        'success',
+        `Empréstimo "${target.name}" liquidado na totalidade!`
+      );
+      soundFx.complete(next.soundEnabled);
+      return next;
+    });
+  }, []);
+
+  const handleStartMarketing = useCallback((campaignId: MarketingCampaignId) => {
+    setState((prev) => {
+      const def = MARKETING_CAMPAIGNS[campaignId];
+      if (!def || prev.cash < def.cost || prev.marketingCampaign) return prev;
+
+      const next: GameState = structuredClone(prev);
+      recordFinance(next, 'DESPESA', 'Marketing', `Campanha: ${def.name}`, def.cost);
+      next.marketingCampaign = {
+        id: campaignId,
+        name: def.name,
+        startedDay: next.day,
+        endsDay: next.day + def.durationDays - 1,
+      };
+      next.reputation = Math.min(100, next.reputation + def.repBonusOnStart);
+      next.notifications = pushNotification(
+        next.notifications,
+        next.day,
+        next.minuteOfDay,
+        'success',
+        `Campanha "${def.name}" lançada por ${def.durationDays} dias (+${def.repBonusOnStart} Reputação)!`
+      );
+      soundFx.accept(next.soundEnabled);
+      return next;
+    });
   }, []);
 
   // --- AUCTION / STAND / WARRANTIES ---
@@ -672,6 +926,8 @@ export default function App() {
         fixedFaultIds: [],
         repairQuality: 0,
         stage1Tuned: false,
+        tuningUpgrades: [],
+        isClassicSpecial: Boolean(ac.isClassicSpecial),
         status: 'NA_OFICINA',
         askingPrice: ac.estimatedRestoredValue,
         marketValue: ac.estimatedRestoredValue,
@@ -699,12 +955,7 @@ export default function App() {
       if (prev.cash < 300) return prev;
       const next: GameState = structuredClone(prev);
       recordFinance(next, 'DESPESA', 'Leilão', 'Pesquisa de novo lote de leilão', 300);
-      next.auctionCars = [
-        generateAuctionCar(next.day),
-        generateAuctionCar(next.day),
-        generateAuctionCar(next.day),
-        generateAuctionCar(next.day),
-      ];
+      next.auctionCars = generateAuctionBatch(next.day);
       return next;
     });
   }, []);
@@ -758,47 +1009,18 @@ export default function App() {
     });
   }, []);
 
-  const handleSendStandCarToStage1 = useCallback((showroomCarId: string) => {
-    setState((prev) => {
-      if (
-        !prev.equipment.includes('dinamometro_ecu') ||
-        !prev.equipment.includes('diagnostico_obd')
-      ) {
-        return prev;
-      }
-      const sc = prev.showroomCars.find((c) => c.id === showroomCarId);
-      if (!sc || sc.stage1Tuned) return prev;
-
-      const next: GameState = structuredClone(prev);
-      const order: RepairOrder = {
-        id: makeId('ord'),
-        source: 'STAND_RESTAURO',
-        status: 'ESPERA',
-        car: sc.car,
-        customerName: 'Afinação Stage 1 (Stand)',
-        faultIds: ['reprogramacao_stage1'],
-        agreedPrice: 0,
-        partsCostAtQuote: 0,
-        partsReserved: true,
-        progress: 0,
-        totalWorkHours: FAULTS_CATALOG.reprogramacao_stage1.workHours,
-        qualityScore: 0,
-        bayId: null,
-        createdDay: next.day,
-        standCarId: sc.id,
-      };
-      next.orders = [order, ...next.orders];
-      next.notifications = pushNotification(
-        next.notifications,
-        next.day,
-        next.minuteOfDay,
-        'info',
-        `${sc.car.brand} ${sc.car.model} entrou na fila para Reprogramação Stage 1 em Dinamómetro.`
-      );
-      soundFx.wrench(next.soundEnabled);
-      return next;
-    });
-  }, []);
+  const handleSendStandCarToTuning = useCallback(
+    (showroomCarId: string, upgradeId: TuningUpgradeId) => {
+      setState((prev) => {
+        const next: GameState = structuredClone(prev);
+        const ok = queueStandTuningInPlace(next, showroomCarId, upgradeId);
+        if (!ok) return prev;
+        soundFx.wrench(next.soundEnabled);
+        return next;
+      });
+    },
+    []
+  );
 
   const handleUpdateStandCarListing = useCallback(
     (showroomCarId: string, askingPrice: number, warrantyPlan: WarrantyPlanId) => {
@@ -985,6 +1207,7 @@ export default function App() {
   }
 
   const pendingQuotesCount = state.quotes.filter((q) => !q.feedback).length;
+  const roadsideCount = state.roadsideCalls.length;
   const waitingCount = state.orders.filter((o) => o.status === 'ESPERA').length;
   const activeOffersCount = state.showroomCars.filter((c) => Boolean(c.activeOffer)).length;
   const dailyUpkeep = calculateDailyUpkeep(state);
@@ -1003,9 +1226,9 @@ export default function App() {
     },
     {
       id: 'RECECAO',
-      label: 'Receção',
+      label: 'Receção & Reboque',
       icon: ClipboardList,
-      count: pendingQuotesCount > 0 ? pendingQuotesCount : undefined,
+      count: pendingQuotesCount + roadsideCount > 0 ? pendingQuotesCount + roadsideCount : undefined,
     },
     {
       id: 'ARMAZEM',
@@ -1014,7 +1237,7 @@ export default function App() {
     },
     {
       id: 'EQUIPA',
-      label: 'Equipa & Turnos',
+      label: 'Equipa & Automação',
       icon: Users,
     },
     {
@@ -1025,6 +1248,12 @@ export default function App() {
         state.warrantyClaims.length + activeOffersCount > 0
           ? state.warrantyClaims.length + activeOffersCount
           : undefined,
+    },
+    {
+      id: 'FINANCAS',
+      label: 'Finanças & Frotas',
+      icon: Landmark,
+      count: state.fleetContracts.length > 0 ? state.fleetContracts.length : undefined,
     },
   ];
 
@@ -1297,6 +1526,7 @@ export default function App() {
             onSubmitQuote={handleSubmitQuote}
             onDeclineQuote={handleDeclineQuote}
             onDismissQuoteFeedback={handleDismissQuoteFeedback}
+            onDispatchTow={handleDispatchTow}
             onNavigate={setActiveTab}
           />
         )}
@@ -1322,9 +1552,20 @@ export default function App() {
             onUpdateEmployeeRest={handleUpdateEmployeeRest}
             onUpdateEmployeeSalary={handleUpdateEmployeeSalary}
             onAssignEmployeeBay={handleAssignEmployeeBay}
+            onTrainEmployee={handleTrainEmployee}
+            onBoostEmployeeMorale={handleBoostEmployeeMorale}
             onFireEmployee={handleFireEmployee}
             onHireCandidate={handleHireCandidate}
             onRefreshCandidates={handleRefreshCandidates}
+            onUpdateAutomation={handleUpdateAutomation}
+            onUpdateAutoRestock={handleUpdateAutoRestock}
+            onToggleAutoAssignBays={() =>
+              setState((prev) => ({ ...prev, autoAssignBays: !prev.autoAssignBays }))
+            }
+            onToggleAutoAdvanceDays={() =>
+              setState((prev) => ({ ...prev, autoAdvanceDays: !prev.autoAdvanceDays }))
+            }
+            onEnableFullAutopilot={handleEnableFullAutopilot}
           />
         )}
 
@@ -1335,12 +1576,24 @@ export default function App() {
             onBuyAuctionCar={handleBuyAuctionCar}
             onRefreshAuction={handleRefreshAuction}
             onSendStandCarToRepair={handleSendStandCarToRepair}
-            onSendStandCarToStage1={handleSendStandCarToStage1}
+            onSendStandCarToTuning={handleSendStandCarToTuning}
             onUpdateStandCarListing={handleUpdateStandCarListing}
             onToggleStandCarListed={handleToggleStandCarListed}
             onAcceptOffer={handleAcceptOffer}
             onRejectOffer={handleRejectOffer}
             onResolveWarrantyClaim={handleResolveWarrantyClaim}
+            onNavigate={setActiveTab}
+          />
+        )}
+
+        {activeTab === 'FINANCAS' && (
+          <FinancasView
+            state={state}
+            onSignFleetContract={handleSignFleetContract}
+            onCancelFleetContract={handleCancelFleetContract}
+            onTakeLoan={handleTakeLoan}
+            onPayOffLoan={handlePayOffLoan}
+            onStartMarketing={handleStartMarketing}
           />
         )}
       </main>
